@@ -127,7 +127,7 @@ curl -X POST localhost:8081/api/transactions -H 'Content-Type: application/json'
 
 ```bash
 cd cardvault && ./mvnw test     # 18 tests
-cd spendwise && ./mvnw test     # 33 tests
+cd spendwise && ./mvnw test     # 46 tests
 ```
 
 Unit tests cover credit limit banding, limit deduction and restore, card state rules, merchant categorisation, reward points, velocity thresholds, bill generation and payment rules (including overpayment and CardVault being unavailable).

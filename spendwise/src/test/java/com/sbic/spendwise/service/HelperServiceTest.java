@@ -22,10 +22,26 @@ class HelperServiceTest {
             "Netflix, ENTERTAINMENT", "PVR Cinemas, ENTERTAINMENT",
             "Airtel Postpaid, UTILITIES",
             "Udemy, EDUCATION", "Coursera, EDUCATION",
-            "Croma Electronics, OTHER"
+            "Croma Electronics, OTHER",
+            "Swiggy Instamart, FOOD", "Ola Cabs, TRAVEL", "HPCL Fuel Station, FUEL",
+            "PVR Cinemas, ENTERTAINMENT", "Vi Postpaid, UTILITIES"
     })
     void merchantIsTaggedToCategory(String merchant, SpendCategory expected) {
         assertThat(helper.autoTag(merchant)).isEqualTo(expected);
+    }
+
+    // Keywords used to match inside other words, e.g. "ola" in "Motorola"
+    @ParameterizedTest(name = "{0} is not mis-tagged")
+    @CsvSource({"Motorola Store", "Coca-Cola", "Movie Rental", "HP Laptop Store",
+                "Gaslight Bookshop", "Holiday Inn", "Pharmeasy Wellness Box"})
+    void keywordsInsideOtherWordsDoNotMatch(String merchant) {
+        assertThat(helper.autoTag(merchant)).isEqualTo(SpendCategory.OTHER);
+    }
+
+    @Test
+    void blankMerchantIsOther() {
+        assertThat(helper.autoTag("")).isEqualTo(SpendCategory.OTHER);
+        assertThat(helper.autoTag(null)).isEqualTo(SpendCategory.OTHER);
     }
 
     @Test

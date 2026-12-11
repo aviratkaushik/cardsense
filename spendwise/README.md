@@ -5,7 +5,7 @@ Transaction processing and spend intelligence service for [CardSense](../README.
 ## What it does
 
 - **Transactions:** the client sends only card number, merchant and amount. SpendWise checks with CardVault that the card is active and has enough limit, then fills in category, billing cycle and reward points.
-- **Categorisation:** merchant names are matched against keywords for 9 categories (food, travel, shopping, fuel, healthcare, entertainment, utilities, education, other).
+- **Categorisation:** merchant names are matched against keywords for 9 categories (food, travel, shopping, fuel, healthcare, entertainment, utilities, education, other). Keywords must appear as whole words, so "Ola Cabs" is travel but "Motorola" is not.
 - **Analytics:** spend by category, top category, utilisation and a velocity status (SAFE < 50%, MODERATE < 80%, WARNING < 95%, CRITICAL).
 - **Forecast:** month-end spend = spend so far ÷ days elapsed × days in month.
 - **Bills:** minimum due is 5% of the total and the due date is 20 days after generation. Payments above the remaining due are rejected. Each payment restores that much limit in CardVault, and the payment is not recorded if CardVault can't be reached.

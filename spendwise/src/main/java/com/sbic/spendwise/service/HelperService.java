@@ -4,84 +4,62 @@ import com.sbic.spendwise.enums.SpendCategory;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 public class HelperService {
 
+    // Merchant keywords per category, checked in this order.
+    // Matching is on whole words, so "ola" matches "Ola Cabs" but not "Motorola".
+    private static final Map<SpendCategory, List<String>> MERCHANT_KEYWORDS = new LinkedHashMap<>();
+
+    static {
+        MERCHANT_KEYWORDS.put(SpendCategory.FOOD, List.of(
+                "zomato", "swiggy", "dominos", "kfc", "mcdonalds", "restaurant", "cafe", "food"));
+        MERCHANT_KEYWORDS.put(SpendCategory.TRAVEL, List.of(
+                "irctc", "makemytrip", "goibibo", "airline", "indigo", "air india", "uber", "ola"));
+        MERCHANT_KEYWORDS.put(SpendCategory.SHOPPING, List.of(
+                "amazon", "flipkart", "myntra", "ajio", "nykaa", "shopping"));
+        MERCHANT_KEYWORDS.put(SpendCategory.FUEL, List.of(
+                "petrol", "diesel", "hpcl", "bpcl", "indian oil", "fuel"));
+        MERCHANT_KEYWORDS.put(SpendCategory.HEALTHCARE, List.of(
+                "apollo", "medplus", "hospital", "clinic", "pharmacy", "pharma", "health"));
+        MERCHANT_KEYWORDS.put(SpendCategory.ENTERTAINMENT, List.of(
+                "netflix", "hotstar", "prime video", "spotify", "cinema", "pvr", "inox"));
+        MERCHANT_KEYWORDS.put(SpendCategory.UTILITIES, List.of(
+                "electricity", "water bill", "gas", "internet", "airtel", "jio", "vi"));
+        MERCHANT_KEYWORDS.put(SpendCategory.EDUCATION, List.of(
+                "school", "college", "university", "udemy", "coursera", "fees"));
+    }
+
+    private static final Map<SpendCategory, List<Pattern>> MERCHANT_PATTERNS = new LinkedHashMap<>();
+
+    static {
+        // A keyword must stand on its own: no letter or digit right before it,
+        // and nothing after it except an optional plural "s" (e.g. "PVR Cinemas").
+        MERCHANT_KEYWORDS.forEach((category, keywords) -> MERCHANT_PATTERNS.put(category,
+                keywords.stream()
+                        .map(k -> Pattern.compile("(?<![a-z0-9])" + Pattern.quote(k) + "s?(?![a-z0-9])"))
+                        .toList()));
+    }
+
     // Auto tag merchant to category
     public SpendCategory autoTag(String merchantName) {
+        if (merchantName == null || merchantName.isBlank()) {
+            return SpendCategory.OTHER;
+        }
         String m = merchantName.toLowerCase();
 
-        if (m.contains("zomato")
-                || m.contains("swiggy")
-                || m.contains("dominos")
-                || m.contains("kfc")
-                || m.contains("mcdonalds")
-                || m.contains("restaurant")
-                || m.contains("cafe")
-                || m.contains("food"))
-            return SpendCategory.FOOD;
-
-        if (m.contains("irctc")
-                || m.contains("makemytrip")
-                || m.contains("goibibo")
-                || m.contains("airline")
-                || m.contains("indigo")
-                || m.contains("air india")
-                || m.contains("uber")
-                || m.contains("ola"))
-            return SpendCategory.TRAVEL;
-
-        if (m.contains("amazon")
-                || m.contains("flipkart")
-                || m.contains("myntra")
-                || m.contains("ajio")
-                || m.contains("nykaa")
-                || m.contains("shopping"))
-            return SpendCategory.SHOPPING;
-
-        if (m.contains("petrol")
-                || m.contains("diesel")
-                || m.contains("hp")
-                || m.contains("bpcl")
-                || m.contains("indian oil")
-                || m.contains("fuel"))
-            return SpendCategory.FUEL;
-
-        if (m.contains("apollo")
-                || m.contains("medplus")
-                || m.contains("hospital")
-                || m.contains("clinic")
-                || m.contains("pharma")
-                || m.contains("health"))
-            return SpendCategory.HEALTHCARE;
-
-        if (m.contains("netflix")
-                || m.contains("hotstar")
-                || m.contains("prime")
-                || m.contains("spotify")
-                || m.contains("cinema")
-                || m.contains("pvr")
-                || m.contains("inox"))
-            return SpendCategory.ENTERTAINMENT;
-
-        if (m.contains("electricity")
-                || m.contains("water bill")
-                || m.contains("gas")
-                || m.contains("internet")
-                || m.contains("airtel")
-                || m.contains("jio")
-                || m.contains("vi"))
-            return SpendCategory.UTILITIES;
-
-        if (m.contains("school")
-                || m.contains("college")
-                || m.contains("university")
-                || m.contains("udemy")
-                || m.contains("coursera")
-                || m.contains("fees"))
-            return SpendCategory.EDUCATION;
-
+        for (Map.Entry<SpendCategory, List<Pattern>> entry : MERCHANT_PATTERNS.entrySet()) {
+            for (Pattern pattern : entry.getValue()) {
+                if (pattern.matcher(m).find()) {
+                    return entry.getKey();
+                }
+            }
+        }
         return SpendCategory.OTHER;
     }
 
