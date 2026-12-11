@@ -1,3 +1,5 @@
+NOTE: This was built as a learning project during an internship. I am allowed to post it as a personal learning project.
+
 # CardSense
 
 Two Spring Boot microservices for credit card management and spend intelligence.
