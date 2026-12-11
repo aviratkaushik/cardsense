@@ -1,6 +1,6 @@
 # CardSense
 
-Two Spring Boot microservices for credit card management and spend intelligence, built around the SBI Cards domain.
+Two Spring Boot microservices for credit card management and spend intelligence.
 
 - **CardVault** (port 8080) owns customers and cards: KYC onboarding, card issuance, credit limits, block/unblock and reward balances.
 - **SpendWise** (port 8081) owns transactions and insights: auto-categorisation, spend velocity, month-end forecasts, billing and reward expiry alerts.
