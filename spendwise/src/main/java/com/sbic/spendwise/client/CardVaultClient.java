@@ -54,6 +54,20 @@ public class CardVaultClient {
         }
     }
 
+    // Give back credit limit after a bill payment
+    public void restoreLimit(String cardNumber, Double amount) {
+        try {
+            String url = cardVaultBaseUrl + "/api/cards/" + cardNumber + "/limit/restore?amount=" + amount;
+            restTemplate.put(url, null);
+            log.info("Limit restored: card={}, amount={}", cardNumber, amount);
+        } catch (Exception e) {
+            log.error("Failed to restore limit: {}", e.getMessage());
+            // Payment is not recorded unless the limit is restored,
+            // so both services stay consistent
+            throw new TransactionException("Unable to process payment right now. Please try again.");
+        }
+    }
+
     // Add reward points to card
     public void addRewardPoints(String cardNumber, int points) {
         try {

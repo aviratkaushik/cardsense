@@ -65,6 +65,17 @@ public class BillService {
             throw new TransactionException("Bill is already fully paid");
         }
 
+        double remainingDue = Math.round((bill.getTotalDue() - bill.getAmountPaid()) * 100.0) / 100.0;
+
+        // Reject payments larger than what is still owed
+        if (req.getAmountPaid() > remainingDue) {
+            throw new TransactionException("Payment of ₹" + req.getAmountPaid()
+                    + " exceeds remaining due of ₹" + remainingDue);
+        }
+
+        // Restore the credit limit in CardVault first; if that fails the payment is not recorded
+        cardVaultClient.restoreLimit(req.getCardNumber(), req.getAmountPaid());
+
         double newPaid = bill.getAmountPaid() + req.getAmountPaid();
         bill.setAmountPaid(newPaid);
 

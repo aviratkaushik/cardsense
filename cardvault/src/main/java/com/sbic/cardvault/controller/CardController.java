@@ -46,7 +46,7 @@ public class CardController {
         return ResponseEntity.ok(cardService.getLimitDetails(cardNumber));
     }
 
-    // Internal endpoint - called by SpendTrack
+    // Internal endpoint - called by SpendWise
     @GetMapping("/{cardNumber}/active")
     public ResponseEntity<Boolean> isActive(@PathVariable String cardNumber) {
         return ResponseEntity.ok(cardService.isCardActive(cardNumber));
@@ -55,6 +55,12 @@ public class CardController {
     @PutMapping("/{cardNumber}/limit/deduct")
     public ResponseEntity<Void> deductLimit(@PathVariable String cardNumber, @RequestParam Double amount) {
         cardService.updateUsedLimit(cardNumber, amount);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/{cardNumber}/limit/restore")
+    public ResponseEntity<Void> restoreLimit(@PathVariable String cardNumber, @RequestParam Double amount) {
+        cardService.restoreLimit(cardNumber, amount);
         return ResponseEntity.ok().build();
     }
 

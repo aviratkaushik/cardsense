@@ -106,7 +106,7 @@ public class CardService {
                 .build();
     }
 
-    // Called by SpendTrack via REST
+    // Called by SpendWise via REST
     public boolean isCardActive(String cardNumber) {
         return cardRepository
                 .findByCardNumber(cardNumber)
@@ -128,6 +128,19 @@ public class CardService {
     public void addRewardPoints(String cardNumber, int points) {
         CreditCard card = findCard(cardNumber);
         card.setRewardPoints(card.getRewardPoints() + points);
+        cardRepository.save(card);
+    }
+
+    // Called by SpendWise when a bill payment is recorded
+    public void restoreLimit(String cardNumber, Double amount) {
+        if (amount == null || amount <= 0) {
+            throw new CardOperationException("Restore amount must be positive");
+        }
+        CreditCard card = findCard(cardNumber);
+        double newUsed = Math.max(0, card.getUsedLimit() - amount);
+        card.setUsedLimit(newUsed);
+        card.setAvailableLimit(card.getCreditLimit() - newUsed);
+        card.setLastUpdated(LocalDateTime.now());
         cardRepository.save(card);
     }
 
