@@ -1,5 +1,3 @@
-NOTE: This was built as a learning project during an internship. I am allowed to post it as a personal learning project.
-
 # CardSense
 
 Two Spring Boot microservices for credit card management and spend intelligence.
@@ -141,3 +139,5 @@ Java 17+, Spring Boot 4.1, Spring Web MVC, Spring Data JPA / Hibernate, H2, Rest
 ## Not yet built
 
 Authentication (Spring Security + JWT), a persistent database (MySQL/PostgreSQL), Docker Compose, Swagger/OpenAPI docs, a fraud-detection service and a React frontend.
+
+Background: Built during my software engineering internship at TCS as a learning project and this is shared with permission.
