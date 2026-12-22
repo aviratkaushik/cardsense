@@ -67,6 +67,12 @@ class HelperServiceTest {
         assertThat(helperService.autoTag("City Cinemas")).isEqualTo(SpendCategory.ENTERTAINMENT);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"McDonald's", "McDonald’s", "Domino's Pizza"})
+    void apostropheInTheNameDoesNotMatter(String merchant) {
+        assertThat(helperService.autoTag(merchant)).isEqualTo(SpendCategory.FOOD);
+    }
+
     @Test
     void firstMatchingCategoryWins() {
         // "amazon" is SHOPPING and "prime video" is ENTERTAINMENT; SHOPPING is checked first

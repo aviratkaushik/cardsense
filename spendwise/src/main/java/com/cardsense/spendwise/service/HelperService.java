@@ -51,7 +51,8 @@ public class HelperService {
         if (merchantName == null || merchantName.isBlank()) {
             return SpendCategory.OTHER;
         }
-        String m = merchantName.toLowerCase();
+        // Drop apostrophes so "McDonald's" matches the keyword "mcdonalds"
+        String m = merchantName.toLowerCase().replaceAll("['’]", "");
 
         for (Map.Entry<SpendCategory, List<Pattern>> entry : MERCHANT_PATTERNS.entrySet()) {
             for (Pattern pattern : entry.getValue()) {
