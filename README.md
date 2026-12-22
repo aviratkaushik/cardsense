@@ -1,5 +1,7 @@
 # CardSense
 
+[![CI](https://github.com/aviratkaushik/cardsense/actions/workflows/ci.yml/badge.svg)](https://github.com/aviratkaushik/cardsense/actions/workflows/ci.yml)
+
 Two Spring Boot microservices for credit card management and spend intelligence.
 
 - **CardVault** (port 8080) owns customers and cards: KYC onboarding, card issuance, credit limits, block/unblock and reward balances.
@@ -126,11 +128,13 @@ curl -X POST localhost:8081/api/transactions -H 'Content-Type: application/json'
 ## Tests
 
 ```bash
-cd cardvault && ./mvnw test     # 18 tests
-cd spendwise && ./mvnw test     # 46 tests
+./mvnw test      # unit tests only (*Test)
+./mvnw verify    # unit tests, then integration tests (*IT), then a coverage report
 ```
 
-Unit tests cover credit limit banding, limit deduction and restore, card state rules, merchant categorisation, reward points, velocity thresholds, bill generation and payment rules (including overpayment and CardVault being unavailable).
+Run these inside `cardvault/` or `spendwise/`. The coverage report is written to `target/site/jacoco/index.html`. GitHub Actions runs `./mvnw verify` for both services on every push and pull request.
+
+The test suite is being rebuilt layer by layer: unit, integration, contract and end-to-end.
 
 ## Tech stack
 
