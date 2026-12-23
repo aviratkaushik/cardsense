@@ -115,6 +115,9 @@ public class CardService {
     }
 
     public void updateUsedLimit(String cardNumber, Double amount) {
+        if (amount == null || amount <= 0) {
+            throw new CardOperationException("Spend amount must be positive");
+        }
         CreditCard card = findCard(cardNumber);
         if (card.getAvailableLimit() < amount) {
             throw new CardOperationException("Insufficient credit limit");

@@ -234,6 +234,17 @@ class CardServiceTest {
         verify(cardRepository, never()).save(any());
     }
 
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(doubles = {0.0, -5000.0})
+    void spendAmountMustBePositive(Double amount) {
+        assertThatThrownBy(() -> cardService.updateUsedLimit(CARD_NUMBER, amount))
+                .isInstanceOf(CardOperationException.class)
+                .hasMessageContaining("positive");
+
+        verify(cardRepository, never()).save(any());
+    }
+
     // ---------- Giving the limit back ----------
 
     @Test
