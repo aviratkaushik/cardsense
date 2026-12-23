@@ -10,22 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  # Stage 1: unit, integration and contract tests, once per service, side by side
   verify:
     name: ${{ matrix.service }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
-    # Runs this job once per service, side by side.
-    # fail-fast: false lets one service finish even if the other fails.
     strategy:
-      fail-fast: false
+      fail-fast: false      # let one service finish even if the other fails
       matrix:
         service: [cardvault, spendwise]
-
     defaults:
       run:
         working-directory: ${{ matrix.service }}
-
     steps:
       - name: Get the code
         uses: actions/checkout@v7
@@ -37,9 +33,13 @@ jobs:
           java-version: 17
           cache: maven
 
-      # Compile -> unit tests (*Test) -> package -> integration tests (*IT) -> coverage report
+      # Compile -> unit tests (*Test) -> package -> integration tests (*IT) -> coverage report and 80% minimum
       - name: Build and test
         run: ./mvnw -B verify
+
+      # SpendWise's tests rewrite the contract. If it changed, CardVault must be checked against the new one.
+      - name: Contract file is up to date
+        run: git diff --exit-code -- ../contracts
 
       - name: Show coverage on the run page
         if: always()
@@ -61,3 +61,55 @@ jobs:
           name: coverage-${{ matrix.service }}
           path: ${{ matrix.service }}/target/site/jacoco/
           if-no-files-found: ignore
+
+  # Stage 2a: plant small bugs in the services and check that the unit tests notice
+  mutation:
+    name: mutation ${{ matrix.service }}
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [cardvault, spendwise]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Run mutation tests
+        run: ./mvnw -B test-compile pitest:mutationCoverage
+      - name: Save the mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/pit-reports/
+          if-no-files-found: ignore
+
+  # Stage 2b: start both services in Docker and use them like a customer would
+  e2e:
+    name: end-to-end
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Start both services
+        run: docker compose up --build --detach
+      - name: Run the customer journeys
+        working-directory: e2e
+        run: ./mvnw -B test
+      - name: Show service logs if something failed
+        if: failure()
+        run: docker compose logs --tail 200

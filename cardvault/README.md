@@ -29,7 +29,7 @@ exception/    GlobalExceptionHandler and custom exceptions
 
 ```bash
 ./mvnw spring-boot:run
-./mvnw test
+./mvnw clean verify
 ```
 
 The full endpoint list is in the [main README](../README.md#api-overview).

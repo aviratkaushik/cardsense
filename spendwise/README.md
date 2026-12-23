@@ -18,7 +18,7 @@ Thresholds are configurable in `application.properties` (`spend.*`), and the Car
 | CardVault call | If CardVault is down |
 |---|---|
 | Is card active | Transaction declined |
-| Limit check / deduct | Error returned, transaction not completed |
+| Limit check / deduct | Error returned, nothing recorded |
 | Add reward points | Logged; the transaction still succeeds |
 | Restore limit on payment | Payment rejected and not recorded |
 
@@ -37,5 +37,5 @@ enums/        SpendCategory, TransactionStatus, VelocityStatus, BillStatus
 
 ```bash
 ./mvnw spring-boot:run
-./mvnw test
+./mvnw clean verify
 ```

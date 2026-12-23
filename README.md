@@ -57,6 +57,8 @@ sequenceDiagram
 
 Paying a bill works the other way round: SpendWise rejects any payment above the remaining due, asks CardVault to restore that much credit limit, and only then records the payment. If CardVault is unreachable, the payment is not recorded, so the two services never disagree.
 
+Every change to a card's limit, a bill or a points balance locks that row first, so simultaneous requests can't overspend a card or pay a bill twice.
+
 ## Features
 
 | CardVault | SpendWise |
@@ -113,6 +115,8 @@ cd cardvault && ./mvnw spring-boot:run     # terminal 1, port 8080
 cd spendwise && ./mvnw spring-boot:run     # terminal 2, port 8081
 ```
 
+Or start both with Docker: `docker compose up --build`
+
 H2 consoles are at `http://localhost:8080/h2-console` (`jdbc:h2:mem:cardVaultDB`) and `http://localhost:8081/h2-console` (`jdbc:h2:mem:spendWiseDB`), user `sa`, no password. Both databases are in-memory and reset on restart.
 
 ### Quick demo
@@ -131,21 +135,36 @@ curl -X POST localhost:8081/api/transactions -H 'Content-Type: application/json'
 
 ## Tests
 
+| Kind | Where | What it checks | Tests |
+|---|---|---|---|
+| Unit | `*Test` in each service | Business rules of every service class, with mocks and a fixed clock | 156 |
+| Integration | `*IT` in each service | HTTP layer, real database queries, CardVault failures and timeouts (WireMock), simultaneous requests | 72 |
+| Contract | `contract/` and `CardVaultContractIT` | SpendWise and CardVault agree on their API (Pact, file in `contracts/`) | 12 |
+| End-to-end | `e2e/` | Five customer journeys with both services running | 5 |
+
+Line coverage is above 98% in both services, and the build fails below 80%.
+
 ```bash
-./mvnw test      # unit tests only (*Test)
-./mvnw verify    # unit tests, then integration tests (*IT), then a coverage report
+# Inside cardvault/ or spendwise/
+./mvnw test                                       # unit tests only
+./mvnw clean verify                               # unit + integration + contract tests, coverage report and minimum
+./mvnw test-compile pitest:mutationCoverage       # mutation tests: plants small bugs, checks a test notices
+
+# From the main folder, with both services running (docker compose up --build)
+cd e2e && ./mvnw test                             # end-to-end journeys
+k6 run load/swipes.js                             # load test: 50 customers for one minute
 ```
 
-Run these inside `cardvault/` or `spendwise/`. The coverage report is written to `target/site/jacoco/index.html`. GitHub Actions runs `./mvnw verify` for both services on every push and pull request.
+Reports: `target/site/jacoco/index.html` (coverage) and `target/pit-reports/index.html` (mutations).
 
-The test suite is being rebuilt layer by layer: unit, integration, contract and end-to-end.
+GitHub Actions runs everything except the load test on every push and pull request.
 
 ## Tech stack
 
-Java 17+, Spring Boot 4.1, Spring Web MVC, Spring Data JPA / Hibernate, H2, RestTemplate, Jakarta Bean Validation, Lombok, JUnit 5, Mockito, AssertJ, Maven.
+Java 17+, Spring Boot 4.1, Spring Web MVC, Spring Data JPA / Hibernate, H2, RestTemplate, Jakarta Bean Validation, Lombok, JUnit, Mockito, AssertJ, WireMock, Pact, REST Assured, JaCoCo, PIT, k6, Docker, GitHub Actions, Maven.
 
 ## Not yet built
 
-Authentication (Spring Security + JWT), a persistent database (MySQL/PostgreSQL), Docker Compose, Swagger/OpenAPI docs, a fraud-detection service and a React frontend.
+Authentication (Spring Security + JWT), a persistent database (MySQL/PostgreSQL), Swagger/OpenAPI docs, a fraud-detection service and a React frontend.
 
 Background: Built during my software engineering internship at TCS as a learning project and this is shared with permission.
