@@ -1,0 +1,12 @@
+# Starts both services together: docker compose up --build
+services:
+  cardvault:
+    build: ./cardvault
+    ports: ["8080:8080"]
+
+  spendwise:
+    build: ./spendwise
+    ports: ["8081:8081"]
+    environment:
+      CARDVAULT_BASE_URL: http://cardvault:8080
+    depends_on: [cardvault]
