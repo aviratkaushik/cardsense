@@ -133,6 +133,16 @@ class SpendSummaryServiceTest {
         assertThat(analytics.getPredictedMonthEndSpend()).isEqualTo(expected);
     }
 
+    @Test
+    void finishedMonthIsNotForecast() {
+        summaryExists(JULY, 10000.0, 100000.0);
+
+        SpendAnalyticsResponse analytics = serviceOn("2026-08-02").getAnalytics(CARD, JULY);
+
+        assertThat(analytics.getPredictedMonthEndSpend()).isEqualTo(10000.0);
+        assertThat(analytics.getPredictionMessage()).isEqualTo("Final spend for 2026-07: ₹10000.0 (10.0% of limit)");
+    }
+
     @ParameterizedTest(name = "forecast 31000 with limit {0} -> warning {1}")
     @CsvSource({"30999, true", "31000, false"})
     void forecastAboveTheLimitGivesAWarning(double limit, boolean warned) {
