@@ -14,6 +14,7 @@ import com.cardsense.cardvault.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -73,8 +74,9 @@ public class CardService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional
     public CardResponse blockCard(String cardNumber) {
-        CreditCard card = findCard(cardNumber);
+        CreditCard card = findCardForUpdate(cardNumber);
         if (card.getCardStatus() == CardStatus.BLOCKED) {
             throw new CardOperationException("Card is already blocked");
         }
@@ -83,8 +85,9 @@ public class CardService {
         return mapToResponse(cardRepository.save(card));
     }
 
+    @Transactional
     public CardResponse unblockCard(String cardNumber) {
-        CreditCard card = findCard(cardNumber);
+        CreditCard card = findCardForUpdate(cardNumber);
         if (card.getCardStatus() != CardStatus.BLOCKED) {
             throw new CardOperationException("Card is not blocked");
         }
@@ -114,11 +117,12 @@ public class CardService {
                 .orElse(false);
     }
 
+    @Transactional
     public void updateUsedLimit(String cardNumber, Double amount) {
         if (amount == null || amount <= 0) {
             throw new CardOperationException("Spend amount must be positive");
         }
-        CreditCard card = findCard(cardNumber);
+        CreditCard card = findCardForUpdate(cardNumber);
         if (card.getAvailableLimit() < amount) {
             throw new CardOperationException("Insufficient credit limit");
         }
@@ -128,18 +132,20 @@ public class CardService {
         cardRepository.save(card);
     }
 
+    @Transactional
     public void addRewardPoints(String cardNumber, int points) {
-        CreditCard card = findCard(cardNumber);
+        CreditCard card = findCardForUpdate(cardNumber);
         card.setRewardPoints(card.getRewardPoints() + points);
         cardRepository.save(card);
     }
 
     // Called by SpendWise when a bill payment is recorded
+    @Transactional
     public void restoreLimit(String cardNumber, Double amount) {
         if (amount == null || amount <= 0) {
             throw new CardOperationException("Restore amount must be positive");
         }
-        CreditCard card = findCard(cardNumber);
+        CreditCard card = findCardForUpdate(cardNumber);
         double newUsed = Math.max(0, card.getUsedLimit() - amount);
         card.setUsedLimit(newUsed);
         card.setAvailableLimit(card.getCreditLimit() - newUsed);
@@ -167,6 +173,12 @@ public class CardService {
 
     private CreditCard findCard(String cardNumber) {
         return cardRepository.findByCardNumber(cardNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("Card not found: " + cardNumber));
+    }
+
+    // Use this instead of findCard whenever the card is about to be changed
+    private CreditCard findCardForUpdate(String cardNumber) {
+        return cardRepository.findByCardNumberForUpdate(cardNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("Card not found: " + cardNumber));
     }
 

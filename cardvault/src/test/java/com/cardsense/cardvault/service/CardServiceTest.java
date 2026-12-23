@@ -141,7 +141,7 @@ class CardServiceTest {
 
     @Test
     void activeCardCanBeBlocked() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 0);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 0);
         databaseSavesCards();
 
         CardResponse response = cardService.blockCard(CARD_NUMBER);
@@ -152,7 +152,7 @@ class CardServiceTest {
 
     @Test
     void blockedCardCannotBeBlockedAgain() {
-        cardExists(CardStatus.BLOCKED, 100000, 0);
+        cardExistsForChange(CardStatus.BLOCKED, 100000, 0);
 
         assertThatThrownBy(() -> cardService.blockCard(CARD_NUMBER))
                 .isInstanceOf(CardOperationException.class)
@@ -163,7 +163,7 @@ class CardServiceTest {
 
     @Test
     void blockedCardCanBeUnblocked() {
-        CreditCard card = cardExists(CardStatus.BLOCKED, 100000, 0);
+        CreditCard card = cardExistsForChange(CardStatus.BLOCKED, 100000, 0);
         databaseSavesCards();
 
         CardResponse response = cardService.unblockCard(CARD_NUMBER);
@@ -175,7 +175,7 @@ class CardServiceTest {
     @ParameterizedTest
     @EnumSource(value = CardStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "BLOCKED")
     void onlyABlockedCardCanBeUnblocked(CardStatus status) {
-        cardExists(status, 100000, 0);
+        cardExistsForChange(status, 100000, 0);
 
         assertThatThrownBy(() -> cardService.unblockCard(CARD_NUMBER))
                 .isInstanceOf(CardOperationException.class);
@@ -202,7 +202,7 @@ class CardServiceTest {
 
     @Test
     void spendingMovesMoneyFromAvailableToUsed() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 20000);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 20000);
 
         cardService.updateUsedLimit(CARD_NUMBER, 5000.0);
 
@@ -214,7 +214,7 @@ class CardServiceTest {
 
     @Test
     void theWholeAvailableLimitCanBeSpent() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 20000);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 20000);
 
         cardService.updateUsedLimit(CARD_NUMBER, 80000.0);
 
@@ -223,7 +223,7 @@ class CardServiceTest {
 
     @Test
     void spendingMoreThanAvailableIsRejectedAndNothingChanges() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 20000);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 20000);
 
         assertThatThrownBy(() -> cardService.updateUsedLimit(CARD_NUMBER, 80000.01))
                 .isInstanceOf(CardOperationException.class)
@@ -249,7 +249,7 @@ class CardServiceTest {
 
     @Test
     void payingABillGivesTheLimitBack() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 20000);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 20000);
 
         cardService.restoreLimit(CARD_NUMBER, 5000.0);
 
@@ -260,7 +260,7 @@ class CardServiceTest {
 
     @Test
     void restoringTooMuchNeverExceedsTheCreditLimit() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 20000);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 20000);
 
         cardService.restoreLimit(CARD_NUMBER, 50000.0);
 
@@ -300,7 +300,7 @@ class CardServiceTest {
 
     @Test
     void newPointsAreAddedToTheExistingOnes() {
-        CreditCard card = cardExists(CardStatus.ACTIVE, 100000, 0);
+        CreditCard card = cardExistsForChange(CardStatus.ACTIVE, 100000, 0);
         card.setRewardPoints(100);
 
         cardService.addRewardPoints(CARD_NUMBER, 13);
@@ -327,6 +327,13 @@ class CardServiceTest {
     private CreditCard cardExists(CardStatus status, double limit, double used) {
         CreditCard card = card(CARD_NUMBER, status, limit, used);
         when(cardRepository.findByCardNumber(CARD_NUMBER)).thenReturn(Optional.of(card));
+        return card;
+    }
+
+    // Changing a card must go through the lookup that locks its row
+    private CreditCard cardExistsForChange(CardStatus status, double limit, double used) {
+        CreditCard card = card(CARD_NUMBER, status, limit, used);
+        when(cardRepository.findByCardNumberForUpdate(CARD_NUMBER)).thenReturn(Optional.of(card));
         return card;
     }
 
