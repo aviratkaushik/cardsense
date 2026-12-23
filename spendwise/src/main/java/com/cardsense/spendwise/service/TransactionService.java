@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ public class TransactionService {
     private final HelperService helperService;
     private final SpendSummaryService spendSummaryService;
     private final RewardService rewardService;
+    private final Clock clock;
 
     @Value("${spend.reward.points.per.hundred}")
     private int pointsPerHundred;
@@ -59,7 +61,7 @@ public class TransactionService {
                 .amount(req.getAmount())
                 .category(category)
                 .status(TransactionStatus.SUCCESS)
-                .transactionTime(LocalDateTime.now())
+                .transactionTime(LocalDateTime.now(clock))
                 .billingCycle(helperService.getCurrentBillingCycle())
                 .rewardPointsEarned(points)
                 .build();
@@ -113,7 +115,7 @@ public class TransactionService {
                 .category(helperService.autoTag(req.getMerchantName()))
                 .status(TransactionStatus.DECLINED)
                 .declineReason(reason)
-                .transactionTime(LocalDateTime.now())
+                .transactionTime(LocalDateTime.now(clock))
                 .billingCycle(helperService.getCurrentBillingCycle())
                 .rewardPointsEarned(0)
                 .build();

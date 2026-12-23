@@ -8,11 +8,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class HelperServiceTest {
 
-    private final HelperService helperService = new HelperService();
+    // A clock stopped at 31 July 2026, so date tests give the same answer every day
+    private final Clock clock = Clock.fixed(Instant.parse("2026-07-31T10:00:00Z"), ZoneOffset.UTC);
+
+    private final HelperService helperService = new HelperService(clock);
 
     // ---------- Merchant categories ----------
 
@@ -127,5 +134,12 @@ class HelperServiceTest {
     })
     void velocityMessageMatchesTheStatus(VelocityStatus status, double utilization, String expected) {
         assertThat(helperService.velocityMessage(status, utilization)).isEqualTo(expected);
+    }
+
+    // ---------- Billing cycle ----------
+
+    @Test
+    void billingCycleIsTheCurrentYearAndMonth() {
+        assertThat(helperService.getCurrentBillingCycle()).isEqualTo("2026-07");
     }
 }

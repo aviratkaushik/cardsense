@@ -8,6 +8,7 @@ import com.cardsense.spendwise.repository.SpendSummaryRepository;
 import com.cardsense.spendwise.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.util.*;
 
 @Service
@@ -17,6 +18,7 @@ public class SpendSummaryService {
     private final SpendSummaryRepository summaryRepository;
     private final TransactionRepository transactionRepository;
     private final HelperService helperService;
+    private final Clock clock;
 
     // Called after every successful transaction
     public void updateSummary(String cardNumber,
@@ -107,8 +109,8 @@ public class SpendSummaryService {
 
     // Simple linear prediction based on days elapsed
     private double predictMonthEndSpend(Double currentSpend, String billingCycle) {
-        int today = java.time.LocalDate.now().getDayOfMonth();
-        int daysInMonth = java.time.YearMonth.now().lengthOfMonth();
+        int today = java.time.LocalDate.now(clock).getDayOfMonth();
+        int daysInMonth = java.time.YearMonth.now(clock).lengthOfMonth();
         if (today == 0) return currentSpend;
         double dailyRate = currentSpend / today;
         return Math.round(dailyRate * daysInMonth * 100.0) / 100.0;

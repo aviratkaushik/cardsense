@@ -7,6 +7,7 @@ import com.cardsense.spendwise.repository.RewardAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
@@ -15,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 public class RewardService {
 
     private final RewardAccountRepository rewardRepository;
+    private final Clock clock;
 
     @Value("${spend.reward.expiry.months}")
     private int expiryMonths;
@@ -30,8 +32,8 @@ public class RewardService {
 
         account.setTotalPoints(account.getTotalPoints() + points);
         account.setAvailablePoints(account.getAvailablePoints() + points);
-        account.setLastEarnedDate(LocalDate.now());
-        account.setPointsExpiryDate(LocalDate.now().plusMonths(expiryMonths));
+        account.setLastEarnedDate(LocalDate.now(clock));
+        account.setPointsExpiryDate(LocalDate.now(clock).plusMonths(expiryMonths));
 
         rewardRepository.save(account);
     }
@@ -40,7 +42,7 @@ public class RewardService {
         RewardAccount account = rewardRepository.findByCardNumber(cardNumber)
                 .orElseThrow(() -> new ResourceNotFoundException("No reward account for card: " + cardNumber));
 
-        long daysUntilExpiry = ChronoUnit.DAYS.between(LocalDate.now(), account.getPointsExpiryDate());
+        long daysUntilExpiry = ChronoUnit.DAYS.between(LocalDate.now(clock), account.getPointsExpiryDate());
 
         String warning = buildExpiryWarning(daysUntilExpiry, account.getAvailablePoints());
 

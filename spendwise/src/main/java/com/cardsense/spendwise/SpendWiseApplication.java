@@ -5,6 +5,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Clock;
+
 @SpringBootApplication
 public class SpendWiseApplication {
 
@@ -15,5 +17,11 @@ public class SpendWiseApplication {
     @Bean
     public RestTemplate restTemplate() {
         return new RestTemplate();
+    }
+
+    // The one place the app gets the time from, so tests can set it to any date
+    @Bean
+    public Clock clock() {
+        return Clock.systemDefaultZone();
     }
 }

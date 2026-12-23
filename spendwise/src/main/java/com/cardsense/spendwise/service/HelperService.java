@@ -1,7 +1,9 @@
 package com.cardsense.spendwise.service;
 
 import com.cardsense.spendwise.enums.SpendCategory;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -10,7 +12,10 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 @Service
+@RequiredArgsConstructor
 public class HelperService {
+
+    private final Clock clock;
 
     // Merchant keywords per category, checked in this order.
     // Matching is on whole words, so "ola" matches "Ola Cabs" but not "Motorola".
@@ -66,7 +71,7 @@ public class HelperService {
 
     // Get current billing cycle — format: 2024-07
     public String getCurrentBillingCycle() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM"));
+        return LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyy-MM"));
     }
 
     // Calculate reward points — 2 pts per ₹100

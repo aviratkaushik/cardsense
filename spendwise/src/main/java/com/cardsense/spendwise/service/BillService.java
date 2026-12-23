@@ -12,6 +12,7 @@ import com.cardsense.spendwise.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ public class BillService {
     private final TransactionRepository transactionRepository;
     private final HelperService helperService;
     private final CardVaultClient cardVaultClient;
+    private final Clock clock;
 
     @Value("${spend.bill.minimum.due.percentage}")
     private double minimumDuePercentage;
@@ -48,10 +50,10 @@ public class BillService {
                 .totalSpend(totalSpend)
                 .minimumDue(minimumDue)
                 .totalDue(totalSpend)
-                .dueDate(LocalDate.now().plusDays(20))
+                .dueDate(LocalDate.now(clock).plusDays(20))
                 .billStatus(BillStatus.GENERATED)
                 .amountPaid(0.0)
-                .generatedDate(LocalDate.now())
+                .generatedDate(LocalDate.now(clock))
                 .build();
 
         return mapToResponse(billRepository.save(bill));
