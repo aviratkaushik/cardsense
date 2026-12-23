@@ -42,7 +42,7 @@ public class BillService {
         if (totalSpend == null || totalSpend == 0) {throw new TransactionException("No transactions found for cycle: " + billingCycle);
         }
 
-        double minimumDue = Math.round(totalSpend * (minimumDuePercentage / 100) * 100.0) / 100.0;
+        double minimumDue = roundToPaise(totalSpend * (minimumDuePercentage / 100));
 
         BillStatement bill = BillStatement.builder()
                 .cardNumber(cardNumber)
@@ -67,7 +67,7 @@ public class BillService {
             throw new TransactionException("Bill is already fully paid");
         }
 
-        double remainingDue = Math.round((bill.getTotalDue() - bill.getAmountPaid()) * 100.0) / 100.0;
+        double remainingDue = roundToPaise(bill.getTotalDue() - bill.getAmountPaid());
 
         // Reject payments larger than what is still owed
         if (req.getAmountPaid() > remainingDue) {
@@ -78,7 +78,7 @@ public class BillService {
         // Restore the credit limit in CardVault first; if that fails the payment is not recorded
         cardVaultClient.restoreLimit(req.getCardNumber(), req.getAmountPaid());
 
-        double newPaid = bill.getAmountPaid() + req.getAmountPaid();
+        double newPaid = roundToPaise(bill.getAmountPaid() + req.getAmountPaid());
         bill.setAmountPaid(newPaid);
 
         if (newPaid >= bill.getTotalDue()) {
@@ -103,8 +103,13 @@ public class BillService {
                 .collect(Collectors.toList());
     }
 
+    // Adding decimals leaves tiny errors (1000.0999999999999), which would stop a bill from ever being fully paid
+    private double roundToPaise(double amount) {
+        return Math.round(amount * 100.0) / 100.0;
+    }
+
     private BillResponse mapToResponse(BillStatement b) {
-        double remaining = b.getTotalDue() - b.getAmountPaid();
+        double remaining = roundToPaise(b.getTotalDue() - b.getAmountPaid());
         remaining = Math.max(0, remaining);
 
         String msg = switch (b.getBillStatus()) {

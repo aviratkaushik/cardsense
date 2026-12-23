@@ -143,6 +143,21 @@ class BillServiceTest {
     }
 
     @Test
+    void billIsPaidOffEvenWhenPartPaymentsDoNotAddUpExactly() {
+        // In Java, 1.0 + 33.3 + 965.8 is 1000.0999999999999, not 1000.1
+        billExists(1000.10, 0, BillStatus.GENERATED);
+        databaseSavesBills();
+
+        pay(1);
+        pay(33.30);
+        BillResponse bill = pay(965.80);
+
+        assertThat(bill.getBillStatus()).isEqualTo(BillStatus.PAID);
+        assertThat(bill.getAmountPaid()).isEqualTo(1000.10);
+        assertThat(bill.getRemainingDue()).isZero();
+    }
+
+    @Test
     void overpaymentIsRejectedAndNothingChanges() {
         BillStatement bill = billExists(9350, 0, BillStatus.GENERATED);
 
