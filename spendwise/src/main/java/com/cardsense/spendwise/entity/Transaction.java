@@ -8,7 +8,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "transactions")
+@Table(name = "transactions", indexes = @Index(columnList = "cardNumber, billingCycle"))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
