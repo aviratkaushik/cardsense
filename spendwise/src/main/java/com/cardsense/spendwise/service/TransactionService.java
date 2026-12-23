@@ -54,8 +54,14 @@ public class TransactionService {
         // Step 4 — Calculate reward points
         int points = helperService.calculateRewardPoints(req.getAmount(), pointsPerHundred);
 
-        // Step 5 — Save successful transaction
-        Transaction txn = Transaction.builder()
+        // Step 5 — Take the limit in CardVault BEFORE recording anything.
+        // CardVault has the final say: another purchase may have used the limit since step 2.
+        if (!cardVaultClient.updateUsedLimit(req.getCardNumber(), req.getAmount())) {
+            return saveDeclined(req, "INSUFFICIENT_LIMIT");
+        }
+
+        // Step 6 — Save successful transaction
+        Transaction saved = saveOrGiveLimitBack(Transaction.builder()
                 .cardNumber(req.getCardNumber())
                 .merchantName(req.getMerchantName())
                 .amount(req.getAmount())
@@ -64,12 +70,7 @@ public class TransactionService {
                 .transactionTime(LocalDateTime.now(clock))
                 .billingCycle(helperService.getCurrentBillingCycle())
                 .rewardPointsEarned(points)
-                .build();
-
-        Transaction saved = transactionRepository.save(txn);
-
-        // Step 6 — Update limit in CardVault
-        cardVaultClient.updateUsedLimit(req.getCardNumber(), req.getAmount());
+                .build());
 
         // Step 7 — Add reward points in CardVault
         cardVaultClient.addRewardPoints(req.getCardNumber(), points);
@@ -89,6 +90,16 @@ public class TransactionService {
                 category, points);
 
         return mapToResponse(saved);
+    }
+
+    // If the transaction can't be stored, undo the deduction so the customer doesn't lose limit for nothing
+    private Transaction saveOrGiveLimitBack(Transaction transaction) {
+        try {
+            return transactionRepository.save(transaction);
+        } catch (RuntimeException e) {
+            cardVaultClient.restoreLimit(transaction.getCardNumber(), transaction.getAmount());
+            throw e;
+        }
     }
 
     public List<TransactionResponse> getHistory(String cardNumber) {

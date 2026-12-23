@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -69,6 +71,7 @@ class TransactionServiceTest {
     @Test
     void approvedTransactionIsSavedWithEverythingFilledIn() {
         cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(650);
         databaseSavesTransactions();
 
         TransactionResponse response = swipe("Zomato", 650);
@@ -91,6 +94,7 @@ class TransactionServiceTest {
     @Test
     void approvedTransactionUpdatesLimitPointsAndSummary() {
         cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(650);
         databaseSavesTransactions();
 
         swipe("Zomato", 650);
@@ -104,12 +108,53 @@ class TransactionServiceTest {
     @Test
     void spendingExactlyTheAvailableLimitIsApproved() {
         cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(80000);
         databaseSavesTransactions();
 
         assertThat(swipe("Amazon", 80000).getStatus()).isEqualTo(TransactionStatus.SUCCESS);
     }
 
+    @Test
+    void limitIsTakenBeforeTheTransactionIsRecorded() {
+        cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(650);
+        databaseSavesTransactions();
+
+        swipe("Zomato", 650);
+
+        InOrder order = inOrder(cardVaultClient, transactionRepository, rewardService);
+        order.verify(cardVaultClient).updateUsedLimit(CARD, 650.0);
+        order.verify(transactionRepository).save(any());
+        order.verify(rewardService).addPoints(CARD, 12);
+    }
+
+    @Test
+    void limitIsGivenBackWhenTheTransactionCannotBeSaved() {
+        cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(650);
+        when(transactionRepository.save(any())).thenThrow(new IllegalStateException("database is down"));
+
+        assertThatThrownBy(() -> swipe("Zomato", 650)).isInstanceOf(IllegalStateException.class);
+
+        verify(cardVaultClient).restoreLimit(CARD, 650.0);
+        verifyNoInteractions(rewardService, spendSummaryService);
+    }
+
     // ---------- Declined ----------
+
+    @Test
+    void refusalByCardVaultIsADecline() {
+        cardHasLimit(100000, 80000);
+        when(cardVaultClient.updateUsedLimit(CARD, 650.0)).thenReturn(false);
+        databaseSavesTransactions();
+
+        TransactionResponse response = swipe("Zomato", 650);
+
+        assertThat(response.getStatus()).isEqualTo(TransactionStatus.DECLINED);
+        assertThat(response.getDeclineReason()).isEqualTo("INSUFFICIENT_LIMIT");
+        assertThat(response.getRewardPointsEarned()).isZero();
+        verifyNoInteractions(rewardService, spendSummaryService);
+    }
 
     @Test
     void blockedOrUnknownCardIsDeclined() {
@@ -176,6 +221,10 @@ class TransactionServiceTest {
         when(cardVaultClient.isCardActive(CARD)).thenReturn(true);
         when(cardVaultClient.getCardLimitDetails(CARD))
                 .thenReturn(Map.of("totalLimit", total, "availableLimit", available));
+    }
+
+    private void cardVaultAcceptsDeduction(double amount) {
+        when(cardVaultClient.updateUsedLimit(CARD, amount)).thenReturn(true);
     }
 
     private void databaseSavesTransactions() {

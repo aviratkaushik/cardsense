@@ -44,8 +44,12 @@ sequenceDiagram
     alt amount > available limit
         S-->>C: DECLINED (INSUFFICIENT_LIMIT)
     end
-    S->>S: auto-tag category, compute reward points, save
+    S->>S: auto-tag category, compute reward points
     S->>V: PUT /cards/{n}/limit/deduct
+    alt CardVault refuses (limit just used up)
+        S-->>C: DECLINED (INSUFFICIENT_LIMIT)
+    end
+    S->>S: save transaction (give the limit back if this fails)
     S->>V: PUT /cards/{n}/rewards/add
     S->>S: update spend summary (velocity, top category)
     S-->>C: SUCCESS

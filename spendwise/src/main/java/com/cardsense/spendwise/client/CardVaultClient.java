@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import java.util.Map;
 
@@ -43,11 +44,16 @@ public class CardVaultClient {
         }
     }
 
-    // Deduct from available limit
-    public void updateUsedLimit(String cardNumber, Double amount) {
+    // Deduct from available limit.
+    // Returns false if CardVault refused (not enough limit left); throws if we couldn't get an answer.
+    public boolean updateUsedLimit(String cardNumber, Double amount) {
         try {
             String url = cardVaultBaseUrl + "/api/cards/" + cardNumber + "/limit/deduct?amount=" + amount;
             restTemplate.put(url, null);
+            return true;
+        } catch (HttpClientErrorException.BadRequest e) {
+            log.warn("CardVault refused the deduction: {}", e.getMessage());
+            return false;
         } catch (Exception e) {
             log.error("Failed to update limit: {}", e.getMessage());
             throw new TransactionException("Failed to update card limit.");
