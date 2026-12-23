@@ -1,5 +1,6 @@
 package com.cardsense.spendwise;
 
+import com.cardsense.spendwise.entity.SpendSummary;
 import com.cardsense.spendwise.entity.Transaction;
 import com.cardsense.spendwise.enums.TransactionStatus;
 import com.cardsense.spendwise.repository.BillStatementRepository;
@@ -20,6 +21,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
@@ -28,6 +36,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -115,6 +124,54 @@ class SwipeFlowIT {
         assertThat(transactions.findByCardNumber(CARD)).extracting(Transaction::getStatus)
                 .containsExactly(TransactionStatus.DECLINED);
         assertThat(rewards.findByCardNumber(CARD)).isEmpty();
+    }
+
+    @Test
+    void simultaneousSwipesAreAllCounted() throws Exception {
+        List<Integer> statuses = atTheSameTime(20, () -> swipe(100));
+
+        assertThat(statuses).containsOnly(200);
+        assertThat(rewards.findByCardNumber(CARD).orElseThrow().getAvailablePoints()).isEqualTo(20 * 2);
+        SpendSummary summary = summaries.findByCardNumberAndBillingCycle(CARD, YearMonth.now().toString()).orElseThrow();
+        assertThat(summary.getTotalTransactions()).isEqualTo(20);
+        assertThat(summary.getTotalSpend()).isEqualTo(2000.0);
+    }
+
+    @Test
+    void clickingPayTwicePaysOnlyOnce() throws Exception {
+        String month = YearMonth.now().toString();
+        swipe(1000);
+        mvc.perform(post("/api/bills/generate/" + CARD + "/" + month));
+        cardVault.resetRequests();
+
+        List<Integer> statuses = atTheSameTime(2, () -> mvc.perform(post("/api/bills/pay")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cardNumber\":\"" + CARD + "\",\"billingCycle\":\"" + month + "\",\"amountPaid\":1000}")));
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 400);
+        cardVault.verify(1, putRequestedFor(urlPathMatching("/api/cards/.*/limit/restore")));
+    }
+
+    // Starts every request together and returns their HTTP status codes
+    private List<Integer> atTheSameTime(int count, Callable<ResultActions> request) throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(count);
+        CyclicBarrier startLine = new CyclicBarrier(count);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                results.add(threads.submit(() -> {
+                    startLine.await();
+                    return request.call().andReturn().getResponse().getStatus();
+                }));
+            }
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+            return statuses;
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     private ResultActions swipe(double amount) throws Exception {

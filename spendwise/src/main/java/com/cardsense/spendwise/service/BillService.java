@@ -12,6 +12,7 @@ import com.cardsense.spendwise.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -59,8 +60,10 @@ public class BillService {
         return mapToResponse(billRepository.save(bill));
     }
 
+    // The bill stays locked until the payment is stored, so clicking "pay" twice can't pay twice
+    @Transactional
     public BillResponse payBill(BillPaymentRequest req) {
-        BillStatement bill = billRepository.findByCardNumberAndBillingCycle(req.getCardNumber(), req.getBillingCycle())
+        BillStatement bill = billRepository.findByCardAndCycleForUpdate(req.getCardNumber(), req.getBillingCycle())
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found"));
 
         if (bill.getBillStatus() == BillStatus.PAID) {

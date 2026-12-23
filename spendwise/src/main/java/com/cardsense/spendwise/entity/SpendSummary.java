@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "spend_summaries")
+@Table(name = "spend_summaries", uniqueConstraints = @UniqueConstraint(columnNames = {"cardNumber", "billingCycle"}))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

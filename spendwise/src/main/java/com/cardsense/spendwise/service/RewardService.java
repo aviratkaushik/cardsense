@@ -7,6 +7,7 @@ import com.cardsense.spendwise.repository.RewardAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -21,8 +22,9 @@ public class RewardService {
     @Value("${spend.reward.expiry.months}")
     private int expiryMonths;
 
+    @Transactional
     public void addPoints(String cardNumber, int points) {
-        RewardAccount account = rewardRepository.findByCardNumber(cardNumber)
+        RewardAccount account = rewardRepository.findByCardNumberForUpdate(cardNumber)
                 .orElse(RewardAccount.builder()
                         .cardNumber(cardNumber)
                         .totalPoints(0)

@@ -10,6 +10,7 @@ import com.cardsense.spendwise.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -76,20 +77,30 @@ public class TransactionService {
         cardVaultClient.addRewardPoints(req.getCardNumber(), points);
 
         // Step 8 — Update reward account in SpendWise
-        rewardService.addPoints(req.getCardNumber(), points);
+        retryIfRowWasJustCreated(() -> rewardService.addPoints(req.getCardNumber(), points));
 
         // Step 9 — Update spend summary
-        spendSummaryService.updateSummary(
+        retryIfRowWasJustCreated(() -> spendSummaryService.updateSummary(
                 req.getCardNumber(),
-                helperService.getCurrentBillingCycle(),
+                saved.getBillingCycle(),
                 creditLimit,
-                availableLimit - req.getAmount());
+                availableLimit - req.getAmount()));
 
         log.info("Transaction success: card={}, amount={}, " + "category={}, points={}",
                 req.getCardNumber(), req.getAmount(),
                 category, points);
 
         return mapToResponse(saved);
+    }
+
+    // Two first purchases at the same moment both try to create the card's row.
+    // The database lets only one through; the other tries again and finds the row there.
+    private void retryIfRowWasJustCreated(Runnable update) {
+        try {
+            update.run();
+        } catch (DataIntegrityViolationException alreadyCreated) {
+            update.run();
+        }
     }
 
     // If the transaction can't be stored, undo the deduction so the customer doesn't lose limit for nothing

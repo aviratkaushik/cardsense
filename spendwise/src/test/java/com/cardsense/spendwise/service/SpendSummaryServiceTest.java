@@ -64,8 +64,8 @@ class SpendSummaryServiceTest {
 
     @Test
     void laterTransactionsUpdateTheSameSummary() {
-        SpendSummary existing = summaryExists(JULY, 80000.0, 100000.0);
-        existing.setTotalTransactions(4);
+        SpendSummary existing = SpendSummary.builder().cardNumber(CARD).billingCycle(JULY).totalTransactions(4).build();
+        when(summaryRepository.findByCardAndCycleForUpdate(CARD, JULY)).thenReturn(Optional.of(existing));
         spendingIs(85000.0, row(SpendCategory.TRAVEL, 85000.0));
 
         serviceOn("2026-07-10").updateSummary(CARD, JULY, 100000.0, 15000.0);

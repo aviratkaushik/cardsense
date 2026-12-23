@@ -16,6 +16,7 @@ import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
@@ -30,8 +31,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -138,6 +141,19 @@ class TransactionServiceTest {
 
         verify(cardVaultClient).restoreLimit(CARD, 650.0);
         verifyNoInteractions(rewardService, spendSummaryService);
+    }
+
+    @Test
+    void pointsAreAddedOnASecondTryIfAnotherPurchaseJustOpenedTheAccount() {
+        cardHasLimit(100000, 80000);
+        cardVaultAcceptsDeduction(650);
+        databaseSavesTransactions();
+        doThrow(new DataIntegrityViolationException("already exists")).doNothing()
+                .when(rewardService).addPoints(CARD, 12);
+
+        assertThat(swipe("Zomato", 650).getStatus()).isEqualTo(TransactionStatus.SUCCESS);
+
+        verify(rewardService, times(2)).addPoints(CARD, 12);
     }
 
     // ---------- Declined ----------

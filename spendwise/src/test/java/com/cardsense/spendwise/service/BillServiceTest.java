@@ -119,7 +119,7 @@ class BillServiceTest {
 
     @Test
     void partialPaymentLeavesTheRestDue() {
-        billExists(9350, 0, BillStatus.GENERATED);
+        billExistsForPayment(9350, 0, BillStatus.GENERATED);
         databaseSavesBills();
 
         BillResponse bill = pay(5000);
@@ -132,7 +132,7 @@ class BillServiceTest {
 
     @Test
     void payingTheExactRemainderCompletesTheBill() {
-        billExists(9350, 5000, BillStatus.PARTIALLY_PAID);
+        billExistsForPayment(9350, 5000, BillStatus.PARTIALLY_PAID);
         databaseSavesBills();
 
         BillResponse bill = pay(4350);
@@ -145,7 +145,7 @@ class BillServiceTest {
     @Test
     void billIsPaidOffEvenWhenPartPaymentsDoNotAddUpExactly() {
         // In Java, 1.0 + 33.3 + 965.8 is 1000.0999999999999, not 1000.1
-        billExists(1000.10, 0, BillStatus.GENERATED);
+        billExistsForPayment(1000.10, 0, BillStatus.GENERATED);
         databaseSavesBills();
 
         pay(1);
@@ -159,7 +159,7 @@ class BillServiceTest {
 
     @Test
     void overpaymentIsRejectedAndNothingChanges() {
-        BillStatement bill = billExists(9350, 0, BillStatus.GENERATED);
+        BillStatement bill = billExistsForPayment(9350, 0, BillStatus.GENERATED);
 
         assertThatThrownBy(() -> pay(9350.01))
                 .isInstanceOf(TransactionException.class)
@@ -172,7 +172,7 @@ class BillServiceTest {
 
     @Test
     void paidBillCannotBePaidAgain() {
-        billExists(9350, 9350, BillStatus.PAID);
+        billExistsForPayment(9350, 9350, BillStatus.PAID);
 
         assertThatThrownBy(() -> pay(1))
                 .isInstanceOf(TransactionException.class)
@@ -183,7 +183,7 @@ class BillServiceTest {
 
     @Test
     void limitIsGivenBackBeforeThePaymentIsRecorded() {
-        BillStatement bill = billExists(9350, 0, BillStatus.GENERATED);
+        BillStatement bill = billExistsForPayment(9350, 0, BillStatus.GENERATED);
         databaseSavesBills();
 
         pay(5000);
@@ -195,7 +195,7 @@ class BillServiceTest {
 
     @Test
     void paymentIsNotRecordedWhenCardVaultIsDown() {
-        BillStatement bill = billExists(9350, 0, BillStatus.GENERATED);
+        BillStatement bill = billExistsForPayment(9350, 0, BillStatus.GENERATED);
         doThrow(new TransactionException("CardVault is down")).when(cardVaultClient).restoreLimit(CARD, 5000.0);
 
         assertThatThrownBy(() -> pay(5000)).isInstanceOf(TransactionException.class);
@@ -261,6 +261,13 @@ class BillServiceTest {
     private BillStatement billExists(double due, double paid, BillStatus status) {
         BillStatement bill = bill(CYCLE, due, paid, status);
         when(billRepository.findByCardNumberAndBillingCycle(CARD, CYCLE)).thenReturn(Optional.of(bill));
+        return bill;
+    }
+
+    // Paying must go through the lookup that locks the bill
+    private BillStatement billExistsForPayment(double due, double paid, BillStatus status) {
+        BillStatement bill = bill(CYCLE, due, paid, status);
+        when(billRepository.findByCardAndCycleForUpdate(CARD, CYCLE)).thenReturn(Optional.of(bill));
         return bill;
     }
 

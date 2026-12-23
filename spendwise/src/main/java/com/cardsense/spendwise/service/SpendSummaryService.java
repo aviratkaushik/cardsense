@@ -8,6 +8,7 @@ import com.cardsense.spendwise.repository.SpendSummaryRepository;
 import com.cardsense.spendwise.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -23,13 +24,14 @@ public class SpendSummaryService {
     private final Clock clock;
 
     // Called after every successful transaction
+    @Transactional
     public void updateSummary(String cardNumber,
                               String billingCycle,
                               Double creditLimit,
                               Double newAvailableLimit) {
 
         SpendSummary summary = summaryRepository
-                .findByCardNumberAndBillingCycle(cardNumber, billingCycle)
+                .findByCardAndCycleForUpdate(cardNumber, billingCycle)
                 .orElse(SpendSummary.builder()
                         .cardNumber(cardNumber)
                         .billingCycle(billingCycle)

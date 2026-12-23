@@ -63,7 +63,7 @@ class RewardServiceTest {
 
     @Test
     void laterPointsAreAddedAndTheExpiryDateMovesForward() {
-        RewardAccount account = accountExists(100, LocalDate.of(2026, 9, 1));
+        RewardAccount account = accountExistsForChange(100, LocalDate.of(2026, 9, 1));
 
         rewardService.addPoints(CARD, 50);
 
@@ -124,14 +124,25 @@ class RewardServiceTest {
     // ---------- Helpers ----------
 
     private RewardAccount accountExists(int points, LocalDate expiryDate) {
-        RewardAccount account = RewardAccount.builder()
+        RewardAccount account = account(points, expiryDate);
+        when(rewardRepository.findByCardNumber(CARD)).thenReturn(Optional.of(account));
+        return account;
+    }
+
+    // Adding points must go through the lookup that locks the account
+    private RewardAccount accountExistsForChange(int points, LocalDate expiryDate) {
+        RewardAccount account = account(points, expiryDate);
+        when(rewardRepository.findByCardNumberForUpdate(CARD)).thenReturn(Optional.of(account));
+        return account;
+    }
+
+    private RewardAccount account(int points, LocalDate expiryDate) {
+        return RewardAccount.builder()
                 .cardNumber(CARD)
                 .totalPoints(points)
                 .redeemedPoints(0)
                 .availablePoints(points)
                 .pointsExpiryDate(expiryDate)
                 .build();
-        when(rewardRepository.findByCardNumber(CARD)).thenReturn(Optional.of(account));
-        return account;
     }
 }
