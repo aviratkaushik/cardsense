@@ -126,6 +126,14 @@ class CardServiceTest {
     }
 
     @Test
+    void unknownCardCannotBeChanged() {
+        when(cardRepository.findByCardNumberForUpdate("0000")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cardService.blockCard("0000"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void allCardsOfACustomerAreListed() {
         when(cardRepository.findByCustomerId(1L)).thenReturn(List.of(
                 card("4000000000000001", CardStatus.ACTIVE, 100000, 0),
@@ -147,6 +155,7 @@ class CardServiceTest {
         CardResponse response = cardService.blockCard(CARD_NUMBER);
 
         assertThat(response.getCardStatus()).isEqualTo(CardStatus.BLOCKED);
+        assertThat(card.getLastUpdated()).isNotNull();
         verify(cardRepository).save(card);
     }
 
@@ -169,6 +178,7 @@ class CardServiceTest {
         CardResponse response = cardService.unblockCard(CARD_NUMBER);
 
         assertThat(response.getCardStatus()).isEqualTo(CardStatus.ACTIVE);
+        assertThat(card.getLastUpdated()).isNotNull();
         verify(cardRepository).save(card);
     }
 
@@ -209,6 +219,7 @@ class CardServiceTest {
         assertThat(card.getUsedLimit()).isEqualTo(25000.0);
         assertThat(card.getAvailableLimit()).isEqualTo(75000.0);
         assertThat(card.getCreditLimit()).isEqualTo(100000.0);
+        assertThat(card.getLastUpdated()).isNotNull();
         verify(cardRepository).save(card);
     }
 
@@ -255,6 +266,7 @@ class CardServiceTest {
 
         assertThat(card.getUsedLimit()).isEqualTo(15000.0);
         assertThat(card.getAvailableLimit()).isEqualTo(85000.0);
+        assertThat(card.getLastUpdated()).isNotNull();
         verify(cardRepository).save(card);
     }
 

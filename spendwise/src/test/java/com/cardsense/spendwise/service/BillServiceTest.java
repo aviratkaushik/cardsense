@@ -171,6 +171,17 @@ class BillServiceTest {
     }
 
     @Test
+    void secondPaymentCannotBeMoreThanWhatIsLeft() {
+        billExistsForPayment(9350, 5000, BillStatus.PARTIALLY_PAID);
+
+        assertThatThrownBy(() -> pay(4350.01))
+                .isInstanceOf(TransactionException.class)
+                .hasMessageContaining("4350.0");
+
+        verifyNoInteractions(cardVaultClient);
+    }
+
+    @Test
     void paidBillCannotBePaidAgain() {
         billExistsForPayment(9350, 9350, BillStatus.PAID);
 
