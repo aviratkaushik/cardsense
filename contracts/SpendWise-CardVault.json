@@ -1,0 +1,193 @@
+{
+  "consumer": {
+    "name": "SpendWise"
+  },
+  "interactions": [
+    {
+      "description": "a bill payment",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "path": "/api/cards/4111111111111111/limit/restore",
+        "query": {
+          "amount": [
+            "500.0"
+          ]
+        }
+      },
+      "response": {
+        "status": 200
+      }
+    },
+    {
+      "description": "a purchase above the limit",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "path": "/api/cards/4111111111111111/limit/deduct",
+        "query": {
+          "amount": [
+            "100001.0"
+          ]
+        }
+      },
+      "response": {
+        "status": 400
+      }
+    },
+    {
+      "description": "a purchase within the limit",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "path": "/api/cards/4111111111111111/limit/deduct",
+        "query": {
+          "amount": [
+            "650.0"
+          ]
+        }
+      },
+      "response": {
+        "status": 200
+      }
+    },
+    {
+      "description": "a question whether the card is active",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/cards/4111111111111111/active"
+      },
+      "response": {
+        "body": true,
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request for the limit details",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/cards/4111111111111111/limit"
+      },
+      "response": {
+        "body": {
+          "availableLimit": 100000.0,
+          "totalLimit": 100000.0
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.availableLimit": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.totalLimit": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "earned reward points",
+      "providerStates": [
+        {
+          "name": "card 4111111111111111 is active with 100000 available"
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "path": "/api/cards/4111111111111111/rewards/add",
+        "query": {
+          "points": [
+            "12"
+          ]
+        }
+      },
+      "response": {
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "CardVault"
+  }
+}

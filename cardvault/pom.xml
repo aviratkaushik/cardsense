@@ -29,6 +29,7 @@
     <properties>
         <java.version>17</java.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <pact.version>4.7.7</pact.version>
     </properties>
     <dependencies>
         <dependency>
@@ -77,6 +78,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Checks that CardVault still does what ../contracts says -->
+        <dependency>
+            <groupId>au.com.dius.pact.provider</groupId>
+            <artifactId>spring7</artifactId>
+            <version>${pact.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
